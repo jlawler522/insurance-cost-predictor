@@ -10,11 +10,11 @@ from typing import Literal
 
 import joblib
 import pandas as pd
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query  # added Query
 from pydantic import BaseModel, Field
 
 from api.metrics import router as metrics_router
-from db.database import save_prediction
+from db.database import get_predictions, save_prediction  # added get_predictions
 
 ROOT = Path(__file__).resolve().parent.parent
 MODEL_PATH = ROOT / "ml" / "model.pkl"
@@ -38,6 +38,20 @@ class PredictionInput(BaseModel):
 
 
 class PredictionOutput(BaseModel):
+    predicted_charge: float
+
+
+# shape of one saved prediction returned by /history
+class PredictionRecord(BaseModel):
+    """One saved prediction from the history table."""
+    id: int
+    created_at: str
+    age: int
+    sex: str
+    bmi: float
+    children: int
+    smoker: str
+    region: str
     predicted_charge: float
 
 
@@ -81,3 +95,12 @@ def predict(data: PredictionInput):
         logger.exception("Could not save prediction to the database")
 
     return {"predicted_charge": prediction}
+
+
+# prediction history endpoint
+@app.get("/history", response_model=list[PredictionRecord])
+def history(limit: int = Query(default=20, ge=1, le=100)):
+    """Return the most recent predictions, newest first."""
+    rows = get_predictions(limit=limit)
+    logger.info("Returned prediction history: rows=%d", len(rows))
+    return rows
