@@ -13,6 +13,9 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from api.metrics import router as metrics_router
+from db.database import save_prediction
+
 ROOT = Path(__file__).resolve().parent.parent
 MODEL_PATH = ROOT / "ml" / "model.pkl"
 
@@ -20,6 +23,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 logger = logging.getLogger("insurance_api")
 
 app = FastAPI(title="Insurance Cost Predictor")
+app.include_router(metrics_router)
 
 
 class PredictionInput(BaseModel):
@@ -57,7 +61,7 @@ def health():
 
 @app.post("/predict", response_model=PredictionOutput)
 def predict(data: PredictionInput):
-    """Predict yearly medical insurance charges for one person."""
+    """Predict yearly medical insurance charges for one person and save it to history."""
     if model is None:
         raise HTTPException(status_code=503, detail="Model not loaded. Run: python -m ml.train")
 
@@ -69,5 +73,11 @@ def predict(data: PredictionInput):
         raise HTTPException(status_code=500, detail="Prediction failed")
 
     logger.info("Prediction %s -> %.2f", inputs, prediction)
-    # TODO: save_prediction(inputs, prediction) once May's db code is merged
+
+    # Saving history should never block the user from getting their prediction.
+    try:
+        save_prediction(inputs, prediction)
+    except Exception:
+        logger.exception("Could not save prediction to the database")
+
     return {"predicted_charge": prediction}
