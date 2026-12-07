@@ -13,6 +13,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Query  # added Query
 from pydantic import BaseModel, Field
 
+from api.batch import router as batch_router
 from api.metrics import router as metrics_router
 from db.database import get_predictions, save_prediction  # added get_predictions
 
@@ -24,6 +25,7 @@ logger = logging.getLogger("insurance_api")
 
 app = FastAPI(title="Insurance Cost Predictor")
 app.include_router(metrics_router)
+app.include_router(batch_router)
 
 
 class PredictionInput(BaseModel):
