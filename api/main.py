@@ -101,6 +101,10 @@ def predict(data: PredictionInput):
 @app.get("/history", response_model=list[PredictionRecord])
 def history(limit: int = Query(default=20, ge=1, le=100)):
     """Return the most recent predictions, newest first."""
-    rows = get_predictions(limit=limit)
+    try:
+        rows = get_predictions(limit=limit)
+    except Exception:
+        logger.exception("Could not load prediction history")
+        raise HTTPException(status_code=500, detail="Could not load prediction history")
     logger.info("Returned prediction history: rows=%d", len(rows))
     return rows
